@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Procedural Bonsai</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1f2530; --line:#2a313d;
+    --text:#e7ecf3; --muted:#9aa6b6; --accent:#8fd19e; --accent2:#7ab8ff; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    background:radial-gradient(1200px 800px at 70% -10%, #1b2230, var(--bg));
+    color:var(--text); display:flex; flex-direction:column; align-items:center;
+    padding:22px; gap:18px; min-height:100%;
+  }
+  header{text-align:center}
+  header h1{margin:0;font-size:22px;font-weight:650;letter-spacing:.3px}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .layout{display:flex;gap:18px;width:100%;max-width:1100px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+  .stage{flex:1 1 500px;min-width:320px;background:linear-gradient(180deg,#11141a,#0c0e12);
+    border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45);position:sticky;top:16px}
+  .stage svg{display:block;width:100%;height:auto;aspect-ratio:1/1}
+  .controls{flex:0 0 330px;width:330px;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:18px;display:flex;flex-direction:column;gap:14px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;display:flex;justify-content:space-between}
+  .field label .val{color:var(--accent);text-transform:none;letter-spacing:0;font-weight:600}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row{display:flex;gap:8px}
+  input[type=text],input[type=number],select{flex:1;background:var(--panel2);border:1px solid var(--line);
+    color:var(--text);border-radius:9px;padding:9px 11px;font-size:14px;outline:none;min-width:0}
+  select{cursor:pointer}
+  input:focus,select:focus{border-color:var(--accent2)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  button{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;
+    padding:9px 12px;font-size:13px;cursor:pointer;transition:.15s;white-space:nowrap}
+  button:hover{border-color:var(--accent);color:#fff}
+  button.primary{background:linear-gradient(180deg,#2c7a45,#236138);border-color:#2f8a4d;color:#eafff0;font-weight:600}
+  button.primary:hover{filter:brightness(1.08)}
+  .icon-btn{flex:0 0 auto;padding:9px 12px}
+  .days-readout{display:flex;justify-content:space-between;align-items:baseline}
+  .days-readout b{font-size:18px;font-weight:650}
+  .days-readout span{font-size:12px;color:var(--muted)}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{border:none;border-radius:0;background:var(--panel2);font-size:12px;padding:8px 4px}
+  .seg button.on{background:linear-gradient(180deg,#2c7a45,#236138);color:#eafff0;font-weight:600}
+  fieldset{border:1px solid var(--line);border-radius:11px;padding:12px;margin:0;display:none;flex-direction:column;gap:11px}
+  fieldset.show{display:flex}
+  fieldset legend{font-size:11px;color:var(--accent2);letter-spacing:.5px;padding:0 6px;text-transform:uppercase}
+  .check{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+  .check input{accent-color:var(--accent);width:16px;height:16px}
+  .meta{font-size:12px;color:var(--muted);line-height:1.65;border-top:1px solid var(--line);padding-top:12px}
+  .meta b{color:var(--text);font-weight:600}
+  .btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  footer{color:var(--muted);font-size:12px;text-align:center;max-width:660px;line-height:1.6}
+  code{background:var(--panel2);padding:1px 6px;border-radius:5px}
+  .modal{position:fixed;inset:0;background:rgba(6,8,11,.82);backdrop-filter:blur(3px);display:none;
+    align-items:center;justify-content:center;z-index:50;padding:24px}
+  .modal.open{display:flex}
+  .modal-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(780px,100%);max-height:90vh;overflow:auto}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .modal-head h2{margin:0;font-size:17px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .thumb{background:#0c0e12;border:1px solid var(--line);border-radius:11px;overflow:hidden;cursor:pointer;transition:.15s}
+  .thumb:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .thumb svg{display:block;width:100%;height:auto;aspect-ratio:1/1}
+  .thumb .cap{font-size:11px;color:var(--muted);text-align:center;padding:5px 4px;border-top:1px solid var(--line)}
+  body.embed{padding:0;background:none}
+  body.embed header,body.embed .controls,body.embed footer{display:none}
+  body.embed .layout{max-width:none}
+  body.embed .stage{border:none;border-radius:0;box-shadow:none;flex-basis:100vw;position:static}
+  body.embed .stage svg{width:100vw;height:100vh;aspect-ratio:auto}
+</style>
+</head>
+<body>
+  <header>
+    <h1>🌳 Procedural Bonsai Generator</h1>
+    <p>Seeds &amp; age grow the tree &middot; species, 8 seasons &amp; bonsai styles shape it</p>
+  </header>
+
+  <div class="layout">
+    <div class="stage" id="stage"></div>
+
+    <div class="controls">
+      <div class="field">
+        <label for="seed">Seed</label>
+        <div class="row">
+          <input type="text" id="seed" value="mame" autocomplete="off" spellcheck="false" />
+          <button class="icon-btn" id="dice" title="Random seed">🎲</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="days">Age (days)</label>
+        <div class="days-readout"><b id="daysLabel">120</b><span id="ageWord"></span></div>
+        <input type="range" id="days" min="0" max="1000" value="120" step="1" />
+      </div>
+
+      <div class="two">
+        <div class="field"><label for="species">Species</label>
+          <select id="species">
+            <option value="auto" selected>Auto (seed)</option>
+            <option value="maple">Japanese Maple</option>
+            <option value="pine">Pine</option>
+            <option value="juniper">Juniper</option>
+            <option value="cherry">Cherry Blossom</option>
+            <option value="elm">Chinese Elm</option>
+            <option value="ginkgo">Ginkgo</option>
+          </select>
+        </div>
+        <div class="field"><label for="season">Season</label>
+          <select id="season">
+            <option value="cycle">Cycle (age)</option>
+            <option value="Early Spring">Early Spring</option>
+            <option value="Spring">Spring</option>
+            <option value="Early Summer">Early Summer</option>
+            <option value="Summer" selected>Summer</option>
+            <option value="Early Autumn">Early Autumn</option>
+            <option value="Autumn">Autumn</option>
+            <option value="Early Winter">Early Winter</option>
+            <option value="Winter">Winter</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="two">
+        <div class="field"><label for="style">Style</label>
+          <select id="style">
+            <option value="auto" selected>Auto (seed)</option>
+            <option>Formal Upright</option>
+            <option>Informal Upright</option>
+            <option>Slant</option>
+            <option>Cascade</option>
+            <option>Semi-Cascade</option>
+            <option>Literati</option>
+            <option>Broom</option>
+            <option>Windswept</option>
+          </select>
+        </div>
+        <div class="field"><label for="pot">Pot</label>
+          <select id="pot">
+            <option value="auto" selected>Auto (seed)</option>
+            <option>terracotta</option><option>slate</option><option>celadon</option>
+            <option>indigo</option><option>cream</option><option>charcoal</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field"><label>Constraint detail</label>
+        <div class="seg" id="modeSeg">
+          <button data-mode="basic" class="on">Basic</button>
+          <button data-mode="advanced">Advanced</button>
+          <button data-mode="expert">Expert</button>
+        </div>
+      </div>
+
+      <fieldset id="advSet"><legend>Advanced — proportions</legend>
+        <div class="field"><label>Trunk movement <span class="val" id="trunkV">1.0×</span></label><input type="range" id="trunk" min="0" max="2" step="0.05" value="1"></div>
+        <div class="field"><label>Taper <span class="val" id="taperV">1.0×</span></label><input type="range" id="taper" min="0.5" max="1.6" step="0.05" value="1"></div>
+        <div class="field"><label>Canopy spread <span class="val" id="spreadV">1.0×</span></label><input type="range" id="spread" min="0.6" max="1.5" step="0.05" value="1"></div>
+        <div class="field"><label>Branch density <span class="val" id="densityV">1.0×</span></label><input type="range" id="density" min="0.5" max="1.5" step="0.05" value="1"></div>
+        <div class="field"><label>Apex dominance <span class="val" id="apexV">1.0×</span></label><input type="range" id="apex" min="0.6" max="1.5" step="0.05" value="1"></div>
+      </fieldset>
+
+      <fieldset id="expSet"><legend>Expert — fine constraints</legend>
+        <div class="field"><label>Nebari (root flare) <span class="val" id="nebariV">35%</span></label><input type="range" id="nebari" min="0" max="1" step="0.05" value="0.35"></div>
+        <div class="field"><label>Deadwood (jin / shari) <span class="val" id="deadwoodV">0%</span></label><input type="range" id="deadwood" min="0" max="1" step="0.05" value="0"></div>
+        <div class="field"><label>Foliage density <span class="val" id="foliageV">1.0×</span></label><input type="range" id="foliage" min="0.5" max="1.5" step="0.05" value="1"></div>
+        <div class="field"><label>Pot size <span class="val" id="potrV">1.0×</span></label><input type="range" id="potr" min="0.7" max="1.4" step="0.05" value="1"></div>
+        <button id="resetAdv">↺ Reset constraints</button>
+      </fieldset>
+
+      <label class="check" for="wind"><input type="checkbox" id="wind" checked /> Wind &amp; falling particles</label>
+
+      <div class="btn-grid">
+        <button class="primary" id="grow" title="Animate growth from a seedling">▶ Grow</button>
+        <button id="gallery">▦ Gallery</button>
+        <button id="newTree">✦ New tree</button>
+        <button id="downloadPng">⭳ PNG</button>
+        <button id="downloadSvg">⭳ SVG</button>
+        <button id="share">🔗 Link</button>
+      </div>
+
+      <div class="meta" id="meta"></div>
+    </div>
+  </div>
+
+  <footer>
+    Vanilla JS &middot; single file &middot; deterministic SVG. The woody structure depends on <b>seed + age + style</b>;
+    <b>species</b> shapes &amp; scatters the individual leaves, season repaints them. Try <code>maple</code>, <code>storm</code>, <code>1987</code>, or 🎲.
+  </footer>
+
+  <div class="modal" id="galleryModal">
+    <div class="modal-card">
+      <div class="modal-head"><h2>Gallery — one seed, one tree</h2>
+        <div class="row"><button id="galleryReroll">↻ Reroll</button><button id="galleryClose">✕ Close</button></div>
+      </div>
+      <div class="grid" id="galleryGrid"></div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+/* ============================================================================
+   Procedural Bonsai — vanilla JS, deterministic SVG.
+   Core   : seed (same seed => same tree) + age in days (older => bigger).
+   Stretch: species, 8 seasons (4 + transitional half-seasons), the canonical
+            bonsai styles, and Basic/Advanced/Expert constraint controls.
+   Design : structure RNG is per-branch & age-stable; a separate cosmetic RNG
+            handles colour, so season/species/pot never change the woody skeleton.
+            Foliage is rendered as individual leaves — each species has its own
+            leaf glyph (maple palmate, pine needle-fascicle, ginkgo fan, …) that is
+            scattered over each canopy tip; a global leaf budget caps the node count.
+   ========================================================================== */
+//#GEN_START  (pure, DOM-free — extracted by tools/*.mjs)
+
+/* ---------- RNG ---------- */
+function hashSeed(str){
+  let h=2166136261>>>0;
+  for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); }
+  h+=h<<13; h^=h>>>7; h+=h<<3; h^=h>>>17; h+=h<<5; return h>>>0;
+}
+function makeRng(seed){
+  let a=seed>>>0;
+  const next=()=>{ a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a);
+    t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; };
+  return { next, range:(lo,hi)=>lo+(hi-lo)*next(), int:(lo,hi)=>Math.floor(lo+(hi-lo+1)*next()),
+    chance:p=>next()<p, pick:a=>a[Math.floor(next()*a.length)], sign:()=>next()<0.5?-1:1 };
+}
+function mix(a,b){ let h=(a^Math.imul((b+0x9e3779b9)|0,0x85ebca6b))>>>0;
+  h^=h>>>13; h=Math.imul(h,0xc2b2ae35); h^=h>>>16; return h>>>0; }
+
+/* ---------- math / geometry ---------- */
+const R2=n=>Math.round(n*100)/100;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const smooth=(a,b,t)=>{ t=clamp((t-a)/(b-a),0,1); return t*t*(3-2*t); };
+function newBbox(){ return {minx:1e9,miny:1e9,maxx:-1e9,maxy:-1e9}; }
+function bboxAdd(b,x,y,r){ r=r||0; if(x-r<b.minx)b.minx=x-r; if(x+r>b.maxx)b.maxx=x+r; if(y-r<b.miny)b.miny=y-r; if(y+r>b.maxy)b.maxy=y+r; }
+function hsl(h,s,l){
+  h=((h%360)+360)%360; s=clamp(s,0,100)/100; l=clamp(l,0,100)/100;
+  const c=(1-Math.abs(2*l-1))*s, x=c*(1-Math.abs((h/60)%2-1)), m=l-c/2; let r,g,bl;
+  if(h<60){r=c;g=x;bl=0;}else if(h<120){r=x;g=c;bl=0;}else if(h<180){r=0;g=c;bl=x;}
+  else if(h<240){r=0;g=x;bl=c;}else if(h<300){r=x;g=0;bl=c;}else{r=c;g=0;bl=x;}
+  const t=v=>('0'+Math.round((v+m)*255).toString(16)).slice(-2); return '#'+t(r)+t(g)+t(bl);
+}
+function perpendiculars(pts){
+  const n=pts.length,out=[];
+  for(let i=0;i<n;i++){ let ax,ay;
+    if(i===0){ax=pts[1][0]-pts[0][0];ay=pts[1][1]-pts[0][1];}
+    else if(i===n-1){ax=pts[n-1][0]-pts[n-2][0];ay=pts[n-1][1]-pts[n-2][1];}
+    else{ax=pts[i+1][0]-pts[i-1][0];ay=pts[i+1][1]-pts[i-1][1];}
+    const len=Math.hypot(ax,ay)||1; out.push([-ay/len,ax/len]); }
+  return out;
+}
+function taperPath(pts,w0,w1,bbox){
+  const perp=perpendiculars(pts),n=pts.length,L=[],Rr=[];
+  for(let i=0;i<n;i++){ const t=i/(n-1),r=(w0+(w1-w0)*t)/2,x=pts[i][0],y=pts[i][1];
+    L.push([x+perp[i][0]*r,y+perp[i][1]*r]); Rr.push([x-perp[i][0]*r,y-perp[i][1]*r]); bboxAdd(bbox,x,y,r); }
+  let d="M"+R2(L[0][0])+" "+R2(L[0][1]);
+  for(let i=1;i<n;i++)d+="L"+R2(L[i][0])+" "+R2(L[i][1]);
+  for(let i=n-1;i>=0;i--)d+="L"+R2(Rr[i][0])+" "+R2(Rr[i][1]); return d+"Z";
+}
+function blobPath(rng,cx,cy,rx,ry,npts,jitter,bbox){
+  const v=[];
+  for(let i=0;i<npts;i++){ const a=(i/npts)*Math.PI*2,rr=1+rng.range(-jitter,jitter);
+    const x=cx+Math.cos(a)*rx*rr,y=cy+Math.sin(a)*ry*rr; v.push([x,y]); if(bbox)bboxAdd(bbox,x,y,0); }
+  const n=v.length; let d="M"+R2(v[0][0])+" "+R2(v[0][1]);
+  for(let i=0;i<n;i++){ const p0=v[(i-1+n)%n],p1=v[i],p2=v[(i+1)%n],p3=v[(i+2)%n];
+    const c1x=p1[0]+(p2[0]-p0[0])/6,c1y=p1[1]+(p2[1]-p0[1])/6,c2x=p2[0]-(p3[0]-p1[0])/6,c2y=p2[1]-(p3[1]-p1[1])/6;
+    d+="C"+R2(c1x)+" "+R2(c1y)+" "+R2(c2x)+" "+R2(c2y)+" "+R2(p2[0])+" "+R2(p2[1]); }
+  return d+"Z";
+}
+
+/* ---------- leaf glyphs ----------
+   Each is drawn once into <defs> as a path centred on the origin, leaf pointing
+   "up" (-y) at rotation 0, with NO fill so per-instance <use fill> can tint it.
+   Species scatter many transformed <use> of their glyph (see emitCanopy).      */
+const D2R=Math.PI/180;
+// ovate pointed leaf (cherry / elm): tip up at -H, base at +B, max half-width W.
+function leafOvate(W,H,B){ return `M0 ${R2(-H)} C ${R2(W)} ${R2(-H*0.45)} ${R2(W*0.6)} ${R2(B*0.4)} 0 ${R2(B)} C ${R2(-W*0.6)} ${R2(B*0.4)} ${R2(-W)} ${R2(-H*0.45)} 0 ${R2(-H)} Z`; }
+// palmate 5-lobe maple: central lobe up, two upper + two drooping lower lobes, small stem nub.
+function leafMaple(R){ const tips=[90,40,140,-6,186].sort((a,b)=>a-b),B=R*0.18,rN=R*0.36,P=(d,r)=>[r*Math.cos(d*D2R),-r*Math.sin(d*D2R)];
+  let d=`M0 ${R2(B)}`; for(let i=0;i<tips.length;i++){const tp=P(tips[i],R); if(i>0){const m=(tips[i-1]+tips[i])/2,no=P(m,rN); d+=` L ${R2(no[0])} ${R2(no[1])}`;} d+=` L ${R2(tp[0])} ${R2(tp[1])}`;} return d+` Z`; }
+// ginkgo fan: narrow stalk at +B widening to a broad fan with a soft central notch.
+function leafFan(W,H,B){ return `M0 ${R2(B)} Q ${R2(-W*0.55)} ${R2(-H*0.15)} ${R2(-W)} ${R2(-H)} Q ${R2(-W*0.45)} ${R2(-H*1.12)} ${R2(-W*0.1)} ${R2(-H*0.86)} L 0 ${R2(-H*0.96)} L ${R2(W*0.1)} ${R2(-H*0.86)} Q ${R2(W*0.45)} ${R2(-H*1.12)} ${R2(W)} ${R2(-H)} Q ${R2(W*0.55)} ${R2(-H*0.15)} 0 ${R2(B)} Z`; }
+// pine needle fascicle: n thin needles fanning from the base, pointing up.
+function needleFascicle(L,w,n,sp){ let d=''; for(let i=0;i<n;i++){const a=((i-(n-1)/2)*sp)*D2R,tx=L*Math.sin(a),ty=-L*Math.cos(a),px=Math.cos(a),py=Math.sin(a); d+=`M ${R2(px*w)} ${R2(py*w)} L ${R2(tx)} ${R2(ty)} L ${R2(-px*w)} ${R2(-py*w)} Z `;} return d.trim(); }
+// juniper scale sprig: soft tapered frond with a scalloped (wavy) edge, like cypress.
+function scaleSprig(L,W){ return `M0 ${R2(L*0.15)} Q ${R2(W)} ${R2(-L*0.05)} ${R2(W*0.82)} ${R2(-L*0.3)} Q ${R2(W*0.5)} ${R2(-L*0.4)} ${R2(W*0.68)} ${R2(-L*0.58)} Q ${R2(W*0.34)} ${R2(-L*0.7)} ${R2(W*0.34)} ${R2(-L*0.84)} Q 0 ${R2(-L)} ${R2(-W*0.34)} ${R2(-L*0.84)} Q ${R2(-W*0.34)} ${R2(-L*0.7)} ${R2(-W*0.68)} ${R2(-L*0.58)} Q ${R2(-W*0.5)} ${R2(-L*0.4)} ${R2(-W*0.82)} ${R2(-L*0.3)} Q ${R2(-W)} ${R2(-L*0.05)} 0 ${R2(L*0.15)} Z`; }
+// 5-petal blossom (single fill).
+function blossom(r){ const n=5; let d=''; for(let i=0;i<n;i++){ const a=(i/n)*Math.PI*2-Math.PI/2,cx=Math.cos(a)*r*0.62,cy=Math.sin(a)*r*0.62,a1=a-0.9,a2=a+0.9,p1=[Math.cos(a1)*r*0.34,Math.sin(a1)*r*0.34],p2=[Math.cos(a2)*r*0.34,Math.sin(a2)*r*0.34];
+  d+=`M ${R2(p1[0])} ${R2(p1[1])} Q ${R2(cx*1.5)} ${R2(cy*1.5)} ${R2(p2[0])} ${R2(p2[1])} Q ${R2(cx*0.5)} ${R2(cy*0.5)} ${R2(p1[0])} ${R2(p1[1])} Z `; } return d.trim(); }
+const BLOSSOM_GLYPH=blossom(6);   // canonical radius 6
+
+/* ---------- species ----------
+   Beyond palette, each species carries a `leaf` descriptor that drives how
+   individual leaves are shaped and scattered onto each canopy tip:
+     d=glyph path · gh=glyph height (units) · lh=leaf height as a fraction of pad R
+     sq=pad squish (flatness) · orient=radial|up|droop · up=upward bias
+     dens=leaves per px² of pad area · needle=conifer (tints + tighter jitter)     */
+const SPECIES={
+  maple:  {label:'Japanese Maple', evergreen:false, conifer:false, pad:'broad',  green:{h:108,s:46}, autumn:{h:16,s:82}, bloom:null,
+           leaf:{sym:'maple',  d:leafMaple(10),            gh:12,  lh:0.30, sq:0.62, orient:'radial', up:0.5,  dens:0.0075}},
+  pine:   {label:'Pine',           evergreen:true,  conifer:true,  pad:'needle', green:{h:138,s:30}, autumn:null,        bloom:null, deadwood:0.25,
+           leaf:{sym:'pine',   d:needleFascicle(16,0.7,3,12), gh:16, lh:0.42, sq:0.52, orient:'radial', up:0.58, dens:0.018, needle:true}},
+  juniper:{label:'Juniper',        evergreen:true,  conifer:true,  pad:'needle', green:{h:152,s:24}, autumn:null,        bloom:null, deadwood:0.4,
+           leaf:{sym:'juniper',d:scaleSprig(12,3.0),       gh:14,  lh:0.40, sq:0.50, orient:'droop',  up:0.35, dens:0.014, needle:true}},
+  cherry: {label:'Cherry Blossom', evergreen:false, conifer:false, pad:'broad',  green:{h:104,s:42}, autumn:{h:32,s:68}, bloom:{h:346,s:72,l:84},
+           leaf:{sym:'cherry', d:leafOvate(4.2,9,3),       gh:12,  lh:0.26, sq:0.60, orient:'radial', up:0.6,  dens:0.0085}},
+  elm:    {label:'Chinese Elm',    evergreen:false, conifer:false, pad:'fine',   green:{h:120,s:40}, autumn:{h:42,s:64}, bloom:null,
+           leaf:{sym:'elm',    d:leafOvate(3.0,7,2),       gh:9,   lh:0.20, sq:0.60, orient:'up',     up:0.8,  dens:0.016}},
+  ginkgo: {label:'Ginkgo',         evergreen:false, conifer:false, pad:'fan',    green:{h:96,s:48},  autumn:{h:52,s:88}, bloom:null,
+           leaf:{sym:'ginkgo', d:leafFan(9,6.5,2.2),       gh:9.5, lh:0.28, sq:0.60, orient:'radial', up:0.45, dens:0.0085}},
+};
+const SPECIES_KEYS=Object.keys(SPECIES);
+
+/* ---------- styles (Wikipedia: Bonsai styles) ---------- */
+const STYLES={
+  'Formal Upright':  {jp:'Chokkan',     lean:0.00, curve:0.12, spread:1.00, gravity:0.00, upright:1.2, apex:1.15, taper:1.18, lenK:1.00},
+  'Informal Upright':{jp:'Moyogi',      lean:0.10, curve:0.55, spread:1.00, gravity:0.00, upright:1.0, apex:1.00, taper:1.00, lenK:1.00},
+  'Slant':           {jp:'Shakan',      lean:0.34, curve:0.28, spread:1.00, gravity:0.00, upright:0.9, apex:1.00, taper:1.02, lenK:1.00},
+  'Cascade':         {jp:'Kengai',      lean:0.16, curve:0.50, spread:1.12, gravity:0.55, upright:0.2, apex:0.55, taper:0.95, lenK:0.85, cascade:1},
+  'Semi-Cascade':    {jp:'Han-Kengai',  lean:0.22, curve:0.45, spread:1.06, gravity:0.32, upright:0.4, apex:0.72, taper:0.97, lenK:0.92, cascade:0.6},
+  'Literati':        {jp:'Bunjin',      lean:0.16, curve:0.72, spread:0.62, gravity:0.05, upright:1.0, apex:1.10, taper:1.30, lenK:1.35, sparse:0.55},
+  'Broom':           {jp:'Hokidachi',   lean:0.00, curve:0.12, spread:1.38, gravity:-0.12,upright:1.7, apex:0.92, taper:1.06, lenK:0.85, broom:1},
+  'Windswept':       {jp:'Fukinagashi', lean:0.26, curve:0.40, spread:1.00, gravity:0.10, upright:0.9, apex:0.90, taper:1.00, lenK:1.00, wind:1},
+};
+const STYLE_KEYS=Object.keys(STYLES);
+
+const POTS={
+  terracotta:{body:'#b5623c',dark:'#8a4528',light:'#cd7b54'}, slate:{body:'#4a5258',dark:'#333a40',light:'#626c73'},
+  celadon:{body:'#7c9d87',dark:'#5b7a66',light:'#9bbaa6'}, indigo:{body:'#3c4d6e',dark:'#293650',light:'#52668e'},
+  cream:{body:'#cdc0a4',dark:'#ab9f80',light:'#e2d8c1'}, charcoal:{body:'#34373d',dark:'#202227',light:'#484c53'},
+};
+const POT_KEYS=Object.keys(POTS);
+const SKIES={spring:['#2a2b40','#15151f'],summer:['#15242a','#0b1114'],autumn:['#2b2218','#160f0a'],winter:['#1b2533','#0c1219']};
+const SEASON_PHASE={'Early Spring':0.04,'Spring':0.16,'Early Summer':0.30,'Summer':0.42,'Early Autumn':0.55,'Autumn':0.66,'Early Winter':0.80,'Winter':0.92};
+
+function resolvePhase(season,days){
+  if(season==='cycle') return (days%365)/365;
+  return SEASON_PHASE[season] ?? 0.42;
+}
+// continuous appearance for a year phase p in [0,1)
+function appearance(p, sp){
+  let cover;
+  if(sp.evergreen) cover=1-0.12*smooth(0.80,0.96,p);
+  else { cover=Math.min(smooth(0.0,0.15,p), 1-smooth(0.66,0.82,p)); if(p>=0.84)cover=0; }
+  const warmth = sp.autumn && p<0.84 ? smooth(0.50,0.68,p) : 0;
+  const fresh = 1-smooth(0.0,0.26,p);
+  let bloom = 0;
+  if(sp.bloom) bloom = smooth(0.0,0.10,p)*(1-smooth(0.14,0.26,p));
+  const snow = Math.max(smooth(0.80,0.95,p), p<0.06?1-smooth(0.0,0.06,p):0);
+  const g=sp.green;
+  let h=g.h, s=g.s, lD=21, lM=32, lL=47;
+  if(warmth>0){ h=lerp(g.h,sp.autumn.h,warmth); s=lerp(g.s,sp.autumn.s,warmth);
+    lD=lerp(21,27,warmth); lM=lerp(32,42,warmth); lL=lerp(47,58,warmth); }
+  if(warmth<0.2){ const f=fresh*(1-warmth*5); lM+=f*4; lL+=f*5; s+=f*7; }
+  const sky = p<0.25?SKIES.spring : p<0.5?SKIES.summer : p<0.75?SKIES.autumn : SKIES.winter;
+  let particle=null;
+  if(snow>0.35) particle='snow';
+  else if(warmth>0.4 && cover<0.97 && !sp.evergreen) particle='leaf';
+  else if(bloom>0.3) particle='petal';
+  return { h,s,lD,lM,lL, cover, warmth, bloom, snow, sky, particle,
+           mode: cover<0.05?'bare':'full', budColor:hsl(15,42,42) };
+}
+
+/* ---------- generator ---------- */
+function generateBonsai(opts){
+  const seed=String(opts.seed ?? 'bonsai');
+  const days=clamp(opts.days ?? 120,0,1000);
+  const wind=opts.wind!==false, useParticles=opts.particles!==false;
+  const A=Object.assign({trunk:1,taper:1,spread:1,density:1,apex:1,nebari:0.35,deadwood:0,foliage:1,potr:1}, opts.adv||{});
+
+  const rng=makeRng(hashSeed(seed));               // structural top-level choices
+  const dco=makeRng(hashSeed(seed)^0x9e3779b9);    // cosmetic choices
+  const b=newBbox(), branches=[], deadParts=[], pads=[], specks=[], leaves=[], canopies=[];
+
+  /* leaf detail — individual leaves are <use> instances; a global budget caps the
+     node count so dense conifers stay smooth. detail 'low' falls back to the older
+     blob-only canopy (used for the grow animation & gallery thumbnails).          */
+  const DETAIL={high:2600, mid:300, low:0};
+  const leafBudget=opts.leafBudget!=null?opts.leafBudget:(DETAIL[opts.detail]??DETAIL.high);
+
+  /* growth */
+  const maturity=days/(days+90);
+  const maxDepthF=0.6+maturity*7.7, maxDepth=Math.floor(maxDepthF), frac=maxDepthF-maxDepth;
+
+  /* species (cosmetic) */
+  const speciesKey=(opts.species&&opts.species!=='auto')?opts.species:SPECIES_KEYS[Math.floor(dco.next()*SPECIES_KEYS.length)];
+  const sp=SPECIES[speciesKey]||SPECIES.maple;
+  const LF=sp.leaf;
+
+  /* season -> appearance */
+  const phase=resolvePhase(opts.season||'Summer', days);
+  const S=appearance(phase, sp);
+  const leavesOn=leafBudget>0 && S.mode!=='bare';
+
+  /* style (structural) */
+  const styleName=(opts.style&&opts.style!=='auto')?opts.style:STYLE_KEYS[Math.floor(rng.next()*STYLE_KEYS.length)];
+  const st=STYLES[styleName]||STYLES['Informal Upright'];
+  const leanDir=rng.sign();
+  const lean=st.lean*leanDir*rng.range(0.7,1.25);
+  const windDir=st.wind?leanDir:rng.sign();
+  const windAmt=st.wind?1.7:0.0;
+  const gravity=st.gravity, upright=st.upright;
+  const curveK=st.curve*A.trunk, spreadK=st.spread*A.spread, densityK=A.density*(st.sparse?0.62:1)*(st.broom?1.25:1);
+  const apexK=st.apex*A.apex, taperK=st.taper*A.taper;
+  const barkH=rng.range(24,34);
+  const trunkLen=(78+maturity*150)*st.lenK*(0.92+0.16*rng.next());
+  const trunkWidth=11+maturity*52;
+  const deadwoodAmt=clamp((sp.deadwood||0)*0.6 + A.deadwood, 0, 1);
+  /* trunk movement — explicit sinuous weave (S-curve). curveK drives sway amplitude
+     so Formal Upright/Broom stay near-straight while Informal Upright/Literati weave. */
+  const trunkLobes=1.6+curveK*1.4;                 // ~2 bends (one S) up to ~2.6 (literati)
+  const trunkSway=curveK*trunkLen*0.34;            // lateral weave amplitude in px
+  const trunkDrift=lean*0.85;                       // net lean as a horizontal slope
+  /* foliage pads — branches thinner than padW cap off into ONE flat cloud-pad and
+     stop dividing, so foliage forms separated tiers instead of a blob-per-twig cloud. */
+  const padW=Math.max(3.0, trunkWidth*0.17);
+  const padScale=(0.8+0.3*maturity)*A.foliage*(st.broom?0.85:1);
+
+  /* pot (cosmetic) */
+  const potName=(opts.pot&&opts.pot!=='auto')?opts.pot:POT_KEYS[Math.floor(dco.next()*POT_KEYS.length)];
+  const pot=POTS[potName]||POTS.terracotta;
+
+  /* canopy tip — a soft "mass" blob for silhouette plus `nLeaves` individual
+     leaves scattered on top (overhanging the rim so the edge reads as foliage,
+     not a balloon). nLeaves===0 falls back to the legacy 3-blob cloud-pad.       */
+  function emitCanopy(cx,cy,RszIn,opBase,seed,nLeaves){
+    const pr=makeRng(seed);
+    const Rsz=Math.max(5, RszIn*(0.6+0.4*S.cover));
+    const op=opBase*(0.7+0.3*S.cover), jl=pr.range(-5,6);
+    const sq=LF.sq, ry=Rsz*sq, hh=LF.needle?S.h+6:S.h, jit=LF.needle?0.10:0.15;
+    // mass underlayer (dark + mid), kept just inside the leaf cloud so leaves define the rim
+    pads.push({d:blobPath(pr,cx+Rsz*0.04,cy+ry*0.42,Rsz*0.98,ry,12,jit,b),fill:hsl(hh,S.s,S.lD+jl),op});
+    pads.push({d:blobPath(pr,cx,cy,Rsz*0.82,ry*0.82,12,jit+0.02,b),fill:hsl(hh,S.s,S.lM-6+jl),op});
+    bboxAdd(b,cx,cy,Rsz*1.2);                         // reserve room for leaf overhang
+    if(nLeaves>0){
+      const sc0=LF.lh*Rsz/LF.gh, sym='lf_'+LF.sym;
+      for(let i=0;i<nLeaves;i++){
+        const rim=i<nLeaves*0.35;                     // a rim band breaks the silhouette
+        const t=rim?pr.range(0.86,1.2):Math.sqrt(pr.next())*0.95, a=pr.next()*6.2832;
+        const px=Math.cos(a)*Rsz*t, py=Math.sin(a)*ry*t, x=cx+px, y=cy+py;
+        let ox=px,oy=py; const ln=Math.hypot(ox,oy)||1; ox/=ln; oy/=ln;
+        if(LF.orient==='up'){ ox=lerp(ox,0,LF.up); oy=lerp(oy,-1,LF.up); }
+        else if(LF.orient==='droop'){ ox=lerp(ox,0,LF.up*0.5); oy=lerp(oy,1,LF.up); }
+        else { ox=lerp(ox,0,LF.up*0.4); oy=lerp(oy,-1,LF.up); }   // radial w/ upward bias
+        const ln2=Math.hypot(ox,oy)||1; ox/=ln2; oy/=ln2;
+        const rot=Math.atan2(ox,-oy)*57.2958+pr.range(-20,20), sc=sc0*pr.range(0.82,1.2);
+        const tl=clamp(0.45-py/(1.8*ry)+pr.range(-0.12,0.22),0,1);
+        leaves.push({sym,x,y,rot,sc,fill:hsl(S.h+pr.range(-4,6)+(LF.needle?5:0),S.s,lerp(S.lM,S.lL+10,tl)),op});
+      }
+    } else {
+      // legacy highlight blob + sparkle specks (low detail / matches the old look)
+      pads.push({d:blobPath(pr,cx-Rsz*0.14,cy-ry*0.50,Rsz*0.64,ry*0.62,11,jit+0.02,b),fill:hsl(hh+4,S.s,S.lL+jl),op});
+      const hn=1+Math.floor(Rsz/16);
+      for(let i=0;i<hn;i++){ const a=pr.range(0,6.283),rr=pr.range(0,Rsz*0.45);
+        specks.push({cx:cx-Rsz*0.10+Math.cos(a)*rr,cy:cy-ry*0.30+Math.sin(a)*rr*0.5,r:pr.range(1.1,2.2),fill:hsl(hh+6,S.s,S.lL+10+jl),op:op*0.85}); }
+    }
+    if(S.bloom>0 && sp.bloom){ const bn=Math.round((1+Math.floor(Rsz/9))*S.bloom*2.4);
+      for(let i=0;i<bn;i++){ const a=pr.range(0,6.283),rr=pr.range(0,Rsz*0.85),bx=cx+Math.cos(a)*rr,by=cy+Math.sin(a)*rr*0.6;
+        if(nLeaves>0) leaves.push({sym:'lf_blossom',x:bx,y:by,rot:pr.range(0,360),sc:pr.range(0.5,0.9)*(0.8+Rsz/130),fill:hsl(sp.bloom.h+pr.range(-6,6),sp.bloom.s,sp.bloom.l),op});
+        else specks.push({cx:bx,cy:by,r:pr.range(1.6,3.0),fill:hsl(sp.bloom.h+pr.range(-6,6),sp.bloom.s,sp.bloom.l),op}); } }
+    if(S.snow>0.2) pads.push({d:blobPath(pr,cx-Rsz*0.1,cy-ry*0.8,Rsz*0.8,ry*0.5,9,0.2,b),fill:'#eef3f7',op:Math.min(0.95,S.snow)});
+  }
+
+  function tropism(angle,depth){
+    let na=angle;
+    if(depth>=1) na += gravity*Math.sign(na||1);
+    na -= upright*0.10*Math.sin(na);
+    na += windDir*windAmt*0.10;
+    return na;
+  }
+  const headingAt=(base,curve,amp,ph,fr,t)=>base+curve*t+amp*Math.sin(ph+t*Math.PI*2*fr);
+
+  /* recursive growth — per-branch RNG keyed by stable path id (bid) */
+  let count=0;
+  function grow(x,y,angle,len,width,depth,bid,dead){
+    if(depth>maxDepth||len<3||count>6500) return;
+    count++;
+    const frontier=depth===maxDepth, effLen=frontier?len*frac:len;
+    if(effLen<2) return;
+    const lr=makeRng(bid), pr=makeRng(mix(bid,0xDEC04));
+
+    const deadRoll=lr.next();
+    const isDead = dead || (depth>=2 && deadRoll < deadwoodAmt*0.45);
+
+    const curve=(depth===0?lean+lr.range(-0.28,0.28)*curveK : lr.range(-0.42,0.42)*Math.max(0.25,curveK));
+    const amp=(depth===0?0.04:0.09)*lr.range(0.4,1)*(0.5+curveK*0.6);
+    const ph=lr.range(0,6.283), fr=lr.range(1.2,2.6);
+    const sideProb=(depth<=1?0.92:depth<=3?0.5:0.22)*densityK;
+    const nSide=depth<=1?lr.int(1,2):(lr.chance(sideProb)?1:0);
+    const sides=[]; let sgn=lr.sign();
+    for(let s=0;s<nSide;s++){ sides.push({t:lr.range(0.4,0.78),off:sgn*lr.range(0.5,0.95)*spreadK,lenR:lr.range(0.5,0.68)}); sgn=-sgn; }
+    let nTip=depth===0?lr.int(2,3):(lr.chance(0.66*densityK)?2:1);
+    const spread=lr.range(0.22,0.55)*spreadK;
+    const tips=[];
+    for(let k=0;k<nTip;k++){ const off=nTip===1?lr.range(-0.12,0.12):(k/(nTip-1)-0.5)*2*spread+lr.range(-0.07,0.07);
+      tips.push({off,lenR:lr.range(0.62,0.78)*(k===0?apexK:1)}); }
+
+    const segs=Math.max(2,Math.min(depth===0?16:12,Math.round(effLen/13))), stepL=effLen/segs;
+    const pts=[[x,y]]; let cx=x,cy=y, trunkHeads=null;
+    if(depth===0){
+      // sinuous trunk: lateral weave (sin) + net lean drift; vertical rise per step.
+      // a full sine over t -> the centerline crosses the axis twice => a true S.
+      const tlobes=trunkLobes+lr.range(-0.2,0.2), tsign=lr.sign(), tph=lr.range(-0.25,0.25);
+      trunkHeads=[angle];
+      for(let i=1;i<=segs;i++){ const t=i/segs;
+        const xa=x+trunkDrift*effLen*t+tsign*trunkSway*Math.sin(tph+t*Math.PI*tlobes);
+        pts.push([xa,y-effLen*t]);
+        trunkHeads.push(Math.atan2(pts[i][0]-pts[i-1][0], pts[i-1][1]-pts[i][1])); }
+      cx=pts[segs][0]; cy=pts[segs][1];
+    } else {
+      for(let i=1;i<=segs;i++){ const head=headingAt(angle,curve,amp,ph,fr,i/segs);
+        cx+=Math.sin(head)*stepL; cy-=Math.cos(head)*stepL; pts.push([cx,cy]); }
+    }
+    const w1=Math.max(1.2, width*(depth===0?0.70:0.62)/taperK*(taperK>1?1:1));
+    const wEnd=Math.max(1.0, width*clamp((depth===0?0.70:0.62)*(2-taperK),0.35,0.9));
+    (isDead?deadParts:branches).push({d:taperPath(pts,width,wEnd,b),fill:isDead?'#b9b0a0':hsl(barkH,26,18+Math.min(depth,6)*2.4)});
+
+    if(S.snow>0.3 && width>3.5){ const mid=Math.max(1,Math.round(segs*0.55));
+      pads.push({d:blobPath(pr,pts[mid][0],pts[mid][1]-width*0.35,width*0.75,width*0.32,8,0.25,b),fill:'#eef3f7',op:Math.min(0.95,S.snow)}); }
+
+    // A branch caps into ONE foliage pad once it is thin enough (or hits the frontier),
+    // then stops dividing. That consolidates the canopy into separated tiers/clouds with
+    // visible sky and trunk between them, instead of a pad at every fractal twig.
+    const padTip = depth>=1 && (width<padW || frontier);
+    if(padTip){
+      if(isDead){ const tip=pts[pts.length-1];
+        deadParts.push({d:taperPath([pts[Math.max(0,segs-1)],tip],wEnd,0.8,b),fill:'#d8d2c4'}); }
+      else if(S.mode==='bare') specks.push({cx,cy,r:pr.range(1.4,2.4),fill:S.budColor,op:0.9});
+      else canopies.push({cx,cy,R:(effLen*0.42+width*1.7+15)*padScale,op:frontier?(0.7+0.3*frac):1,seed:mix(bid,0xCA0F)});
+      return;
+    }
+
+    if(depth<maxDepth){
+      for(let s=0;s<sides.length;s++){ const sd=sides[s],idx=clamp(Math.round(sd.t*segs),1,segs);
+        const base=depth===0?trunkHeads[idx]:headingAt(angle,curve,amp,ph,fr,idx/segs);
+        grow(pts[idx][0],pts[idx][1],tropism(base+sd.off,depth+1),len*sd.lenR,wEnd*0.78,depth+1,mix(bid,100+s),isDead); }
+      const tipBase=depth===0?trunkHeads[segs]:angle+curve;
+      for(let k=0;k<tips.length;k++)
+        grow(cx,cy,tropism(tipBase+tips[k].off,depth+1),len*tips[k].lenR,wEnd,depth+1,mix(bid,k+1),isDead);
+    }
+  }
+  grow(0,0,lean,trunkLen,trunkWidth,0,hashSeed(seed),false);
+  if(maxDepthF<1.5 && S.mode!=='bare') canopies.push({cx:0,cy:-trunkLen*frac-trunkLen*0.3,R:9+maturity*30,op:1,seed:mix(hashSeed(seed),7)});
+
+  /* foliage — allocate the leaf budget across canopy tips by pad area, then emit.
+     conifers pack several needles per glyph, so a pine reads as thousands of
+     needles while the <use> count stays bounded by leafBudget.                   */
+  if(S.mode!=='bare'){
+    let totalReq=0;
+    for(const c of canopies){ const rx=Math.max(5,c.R*(0.6+0.4*S.cover)); c.area=Math.PI*rx*rx*LF.sq; c.req=c.area*LF.dens*(0.55+0.45*S.cover); totalReq+=c.req; }
+    const scaleF=leavesOn?(totalReq>leafBudget?leafBudget/totalReq:1):0;
+    for(const c of canopies) emitCanopy(c.cx,c.cy,c.R,c.op,c.seed,leavesOn?Math.max(3,Math.round(c.req*scaleF)):0);
+  }
+
+  /* nebari — root flare at the base (drawn behind the trunk) */
+  if(A.nebari>0){
+    const nr=3+Math.round(A.nebari*3);
+    for(let i=0;i<nr;i++){ const dir=(i/(nr-1)-0.5)*2, sx=dir*trunkWidth*(0.3+A.nebari*0.9);
+      const root=[[0,-trunkWidth*0.1],[sx*0.6,trunkWidth*0.12],[sx,trunkWidth*0.5+Math.abs(dir)*trunkWidth*0.3]];
+      branches.unshift({d:taperPath(root,trunkWidth*0.5,trunkWidth*0.18,b),fill:hsl(barkH,26,17)}); }
+  }
+  /* shari — bleached trunk streak */
+  if(deadwoodAmt>0.3){ const h=trunkLen*0.5; deadParts.push({d:`M${R2(-trunkWidth*0.18)} 0 Q${R2(-trunkWidth*0.05)} ${R2(-h*0.5)} ${R2(-trunkWidth*0.12)} ${R2(-h)} L${R2(trunkWidth*0.05)} ${R2(-h)} Q${R2(trunkWidth*0.12)} ${R2(-h*0.5)} ${R2(trunkWidth*0.08)} 0 Z`,fill:'#cfc7b5'}); }
+
+  /* pot + soil */
+  const treeW=Math.max(60,b.maxx-b.minx);
+  const topW=Math.max(trunkWidth*2.7,Math.min(treeW*0.62,300))*A.potr;
+  const ph2=topW*0.34,botW=topW*0.80,rimO=topW*0.06,rimH=ph2*0.20,y0=0,footW=botW*0.16,footH=ph2*0.16;
+  const potParts=[
+    {d:`M${R2(-topW/2*0.96)} ${R2(y0)} Q0 ${R2(y0-rimH*1.1)} ${R2(topW/2*0.96)} ${R2(y0)} Z`,fill:'#3a2c22'},
+    {d:`M${R2(-topW/2-rimO)} ${R2(y0)} L${R2(topW/2+rimO)} ${R2(y0)} L${R2(topW/2)} ${R2(y0+rimH)} L${R2(-topW/2)} ${R2(y0+rimH)} Z`,fill:pot.light},
+    {d:`M${R2(-topW/2)} ${R2(y0+rimH)} L${R2(topW/2)} ${R2(y0+rimH)} L${R2(botW/2)} ${R2(y0+ph2)} L${R2(-botW/2)} ${R2(y0+ph2)} Z`,fill:'url(#potGrad)'},
+    {d:`M${R2(-botW/2+botW*0.1)} ${R2(y0+ph2)} h${R2(footW)} v${R2(footH)} h${R2(-footW)} Z`,fill:pot.dark},
+    {d:`M${R2(botW/2-botW*0.1-footW)} ${R2(y0+ph2)} h${R2(footW)} v${R2(footH)} h${R2(-footW)} Z`,fill:pot.dark},
+  ];
+  bboxAdd(b,-topW/2-rimO,y0,0); bboxAdd(b,topW/2+rimO,y0+ph2+footH,0);
+
+  /* frame */
+  const pad=Math.max(24,(b.maxx-b.minx)*0.07);
+  const vbx=b.minx-pad,vby=b.miny-pad,vbw=(b.maxx-b.minx)+2*pad,vbh=(b.maxy-b.miny)+2*pad;
+  const moonX=vbx+vbw*dco.range(0.18,0.82),moonY=vby+vbh*dco.range(0.1,0.3),moonR=vbw*dco.range(0.1,0.18);
+
+  function particleLayer(){
+    if(!useParticles||!S.particle) return '';
+    const type=S.particle,n=type==='snow'?16:12; let s='';
+    for(let i=0;i<n;i++){ const x0=vbx+dco.next()*vbw,dur=dco.range(7,14),begin=-dco.range(0,dur);
+      const dx=dco.range(-vbw*0.04,vbw*0.1),yTop=vby-20,yEnd=vby+vbh+20,midx=x0+dx*0.5+dco.range(-vbw*0.03,vbw*0.03),midy=(yTop+yEnd)/2,sz=type==='snow'?dco.range(1.5,3.2):dco.range(3,6);
+      let shape;
+      if(type==='petal') shape=`<ellipse rx="${R2(sz)}" ry="${R2(sz*0.6)}" fill="${hsl(sp.bloom?sp.bloom.h:345,70,82)}" fill-opacity="0.9"/>`;
+      else if(type==='leaf') shape=`<ellipse rx="${R2(sz)}" ry="${R2(sz*0.55)}" fill="${hsl(sp.autumn?sp.autumn.h:30,70,52)}" fill-opacity="0.9"/>`;
+      else shape=`<circle r="${R2(sz)}" fill="#fff" fill-opacity="0.85"/>`;
+      s+=`<g transform="translate(${R2(x0)} ${R2(yTop)})"><animateTransform attributeName="transform" type="translate" dur="${R2(dur)}s" begin="${R2(begin)}s" repeatCount="indefinite" keyTimes="0;0.5;1" values="${R2(x0)} ${R2(yTop)};${R2(midx)} ${R2(midy)};${R2(x0+dx)} ${R2(yEnd)}"/><animateTransform attributeName="transform" type="rotate" additive="sum" dur="${R2(dco.range(3,7))}s" begin="${R2(begin)}s" repeatCount="indefinite" values="0;360"/>${shape}</g>`;
+    }
+    return s;
+  }
+
+  /* assemble */
+  let svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${R2(vbx)} ${R2(vby)} ${R2(vbw)} ${R2(vbh)}" preserveAspectRatio="xMidYMid meet">`;
+  svg+=`<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S.sky[0]}"/><stop offset="1" stop-color="${S.sky[1]}"/></linearGradient>`
+    +`<radialGradient id="moon" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity="0.10"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`
+    +`<linearGradient id="potGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pot.light}"/><stop offset="0.5" stop-color="${pot.body}"/><stop offset="1" stop-color="${pot.dark}"/></linearGradient>`
+    +`<radialGradient id="shadow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#000" stop-opacity="0.45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>`
+    +(leaves.length?`<g id="lf_${LF.sym}"><path d="${LF.d}"/></g>`+(sp.bloom?`<g id="lf_blossom"><path d="${BLOSSOM_GLYPH}"/></g>`:''):'')
+    +`</defs>`;
+  svg+=`<rect x="${R2(vbx)}" y="${R2(vby)}" width="${R2(vbw)}" height="${R2(vbh)}" fill="url(#bg)"/>`;
+  svg+=`<circle cx="${R2(moonX)}" cy="${R2(moonY)}" r="${R2(moonR)}" fill="url(#moon)"/>`;
+  svg+=`<ellipse cx="0" cy="${R2(y0+ph2+footH)}" rx="${R2(botW*0.7)}" ry="${R2(ph2*0.18)}" fill="url(#shadow)"/>`;
+  svg+=`<g>`;
+  if(wind) svg+=`<animateTransform attributeName="transform" type="rotate" dur="7s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.4 0 0.6 1;0.4 0 0.6 1" values="-0.6 0 0;0.8 0 0;-0.6 0 0"/>`;
+  svg+=`<g stroke="#1a130d" stroke-width="0.5" stroke-opacity="0.35">`;
+  for(const br of branches) svg+=`<path d="${br.d}" fill="${br.fill}"/>`;
+  svg+=`</g>`;
+  for(const dp of deadParts) svg+=`<path d="${dp.d}" fill="${dp.fill}"/>`;
+  for(const p of pads) svg+=`<path d="${p.d}" fill="${p.fill}" fill-opacity="${R2(p.op)}"/>`;
+  for(const s of specks) svg+=`<circle cx="${R2(s.cx)}" cy="${R2(s.cy)}" r="${R2(s.r)}" fill="${s.fill}" fill-opacity="${R2(s.op)}"/>`;
+  for(const l of leaves) svg+=`<use href="#${l.sym}" transform="translate(${R2(l.x)} ${R2(l.y)}) rotate(${R2(l.rot)}) scale(${R2(l.sc)})" fill="${l.fill}" fill-opacity="${R2(l.op)}"/>`;
+  svg+=`</g>`;
+  for(const p of potParts) svg+=`<path d="${p.d}" fill="${p.fill}"/>`;
+  svg+=particleLayer();
+  svg+=`</svg>`;
+
+  return { svg, vb:[vbx,vby,vbw,vbh],
+    meta:{ species:sp.label, style:styleName, styleJp:st.jp, season:opts.season||'Summer',
+           pot:potName, depth:maxDepth, branches:branches.length+deadParts.length, leaves:leaves.length } };
+}
+//#GEN_END
+
+/* ============================== UI ====================================== */
+const $=id=>document.getElementById(id);
+const stage=$('stage');
+let current={svg:'',vb:[0,0,100,100]};
+
+const ADV_IDS=['trunk','taper','spread','density','apex','nebari','deadwood','foliage','potr'];
+const ADV_DEF={trunk:1,taper:1,spread:1,density:1,apex:1,nebari:0.35,deadwood:0,foliage:1,potr:1};
+function fmtAdv(id,v){ return (id==='nebari'||id==='deadwood')?Math.round(v*100)+'%':v.toFixed(1)+'×'; }
+function readAdv(){ const a={}; for(const id of ADV_IDS) a[id]=+$(id).value; return a; }
+function ageWord(d){ return d<14?'seedling':d<60?'sapling':d<180?'young':d<400?'maturing':d<700?'mature':'venerable'; }
+
+function readOpts(extra){
+  return Object.assign({
+    seed:$('seed').value||'bonsai', days:+$('days').value, species:$('species').value,
+    season:$('season').value, style:$('style').value, pot:$('pot').value,
+    wind:$('wind').checked, adv:readAdv(),
+  }, extra||{});
+}
+function render(extra){
+  const days=+$('days').value;
+  $('daysLabel').textContent=days; $('ageWord').textContent=ageWord(days);
+  for(const id of ADV_IDS) $(id+'V').textContent=fmtAdv(id,+$(id).value);
+  const res=generateBonsai(readOpts(extra)); current=res; stage.innerHTML=res.svg;
+  const m=res.meta;
+  $('meta').innerHTML=
+    `Species · <b>${m.species}</b> &nbsp; Season · <b>${m.season}</b><br>`+
+    `Style · <b>${m.style}</b> <span style="opacity:.7">(${m.styleJp})</span><br>`+
+    `Pot · <b>${m.pot}</b> &nbsp; Branches · <b>${m.branches}</b> &nbsp; Levels · <b>${m.depth}</b>`;
+}
+
+/* URL params (+ ?embed=1 clean render) */
+function applyParams(){
+  const q=new URLSearchParams(location.search);
+  if(q.get('seed')!==null) $('seed').value=q.get('seed');
+  if(q.get('days')!==null) $('days').value=clampNum(+q.get('days'),0,1000);
+  for(const k of ['species','season','style','pot']) if(q.get(k)) $(k).value=q.get(k);
+  for(const id of ADV_IDS) if(q.get(id)!==null && q.get(id)!=='') $(id).value=+q.get(id);
+  if(q.get('wind')==='0') $('wind').checked=false;
+  if(q.get('mode')) setMode(q.get('mode'));
+  if(q.get('embed')==='1') document.body.classList.add('embed');
+}
+const clampNum=(v,a,bb)=>Math.max(a,Math.min(bb,v||0));
+function syncUrl(){
+  const q=new URLSearchParams();
+  q.set('seed',$('seed').value); q.set('days',$('days').value); q.set('season',$('season').value);
+  for(const k of ['species','style','pot']) if($(k).value!=='auto') q.set(k,$(k).value);
+  for(const id of ADV_IDS) if(+$(id).value!==ADV_DEF[id]) q.set(id,$(id).value);
+  if(!$('wind').checked) q.set('wind','0');
+  if(mode!=='basic') q.set('mode',mode);
+  history.replaceState(null,'','?'+q.toString());
+}
+
+/* mode (basic/advanced/expert) */
+let mode='basic';
+function setMode(m){
+  mode=m;
+  for(const btn of $('modeSeg').children) btn.classList.toggle('on',btn.dataset.mode===m);
+  $('advSet').classList.toggle('show', m==='advanced'||m==='expert');
+  $('expSet').classList.toggle('show', m==='expert');
+}
+$('modeSeg').addEventListener('click',e=>{ const m=e.target.dataset.mode; if(m){ setMode(m); syncUrl(); } });
+
+/* events */
+['seed','days'].forEach(id=>$(id).addEventListener('input',()=>render()));
+ADV_IDS.forEach(id=>$(id).addEventListener('input',()=>render()));
+['species','season','style','pot','wind'].forEach(id=>$(id).addEventListener('change',()=>{render();syncUrl();}));
+ADV_IDS.forEach(id=>$(id).addEventListener('change',syncUrl));
+$('seed').addEventListener('change',syncUrl); $('days').addEventListener('change',syncUrl);
+$('resetAdv').addEventListener('click',()=>{ for(const id of ADV_IDS) $(id).value=ADV_DEF[id]; render(); syncUrl(); });
+
+const WORDS=['maple','storm','zen','willow','ember','frost','koi','jade','pine','river','moss','dawn','cliff','mist','sakura','oak'];
+$('dice').addEventListener('click',()=>{ $('seed').value=WORDS[Math.floor(Math.random()*WORDS.length)]+'-'+Math.floor(Math.random()*1000); render(); syncUrl(); });
+$('newTree').addEventListener('click',()=>$('dice').click());
+
+let anim=null;
+$('grow').addEventListener('click',()=>{
+  if(anim){ cancelAnimationFrame(anim); anim=null; }
+  const target=+$('days').value||240, dur=3600, t0=performance.now();
+  const step=t=>{ const k=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-k,3);
+    $('days').value=Math.round(e*target); render({wind:false,particles:false,detail:'low'});
+    if(k<1) anim=requestAnimationFrame(step); else { anim=null; render(); syncUrl(); } };
+  $('days').value=0; render({wind:false,particles:false,detail:'low'}); anim=requestAnimationFrame(step);
+});
+
+function sizedSvg(){ const [,,w,h]=current.vb,W=1600,H=Math.round(W*h/w);
+  return { str:current.svg.replace('<svg ',`<svg width="${W}" height="${H}" `), W, H }; }
+$('downloadSvg').addEventListener('click',()=>{ const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([current.svg],{type:'image/svg+xml'}));
+  a.download=`bonsai-${$('seed').value}-d${$('days').value}.svg`; a.click(); URL.revokeObjectURL(a.href); });
+$('downloadPng').addEventListener('click',()=>{
+  const {str,W,H}=sizedSvg(), img=new Image(), url=URL.createObjectURL(new Blob([str],{type:'image/svg+xml'}));
+  img.onload=()=>{ const c=document.createElement('canvas'); c.width=W; c.height=H; c.getContext('2d').drawImage(img,0,0,W,H); URL.revokeObjectURL(url);
+    c.toBlob(blob=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`bonsai-${$('seed').value}-d${$('days').value}.png`; a.click(); URL.revokeObjectURL(a.href); },'image/png'); };
+  img.onerror=()=>{ URL.revokeObjectURL(url); alert('PNG export failed here; SVG still works.'); }; img.src=url;
+});
+$('share').addEventListener('click',async()=>{ syncUrl();
+  try{ await navigator.clipboard.writeText(location.href); $('share').textContent='✓ Copied'; setTimeout(()=>$('share').textContent='🔗 Link',1200); }catch(e){} });
+
+/* gallery */
+function fillGallery(){
+  const grid=$('galleryGrid'); grid.innerHTML='';
+  const base=readOpts({wind:false,particles:false,detail:'mid'});
+  for(let i=0;i<9;i++){
+    const seed=WORDS[Math.floor(Math.random()*WORDS.length)]+'-'+Math.floor(Math.random()*9999);
+    const res=generateBonsai(Object.assign({},base,{seed}));
+    const cell=document.createElement('div'); cell.className='thumb';
+    cell.innerHTML=res.svg+`<div class="cap">${seed}</div>`;
+    cell.addEventListener('click',()=>{ $('seed').value=seed; $('galleryModal').classList.remove('open'); render(); syncUrl(); });
+    grid.appendChild(cell);
+  }
+}
+$('gallery').addEventListener('click',()=>{ fillGallery(); $('galleryModal').classList.add('open'); });
+$('galleryReroll').addEventListener('click',fillGallery);
+$('galleryClose').addEventListener('click',()=>$('galleryModal').classList.remove('open'));
+$('galleryModal').addEventListener('click',e=>{ if(e.target===$('galleryModal')) $('galleryModal').classList.remove('open'); });
+
+applyParams();
+render();
+</script>
+</body>
+</html>

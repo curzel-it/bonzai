@@ -1,0 +1,15 @@
+{
+  "name": "procedural-bonsai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Procedurally generated bonsai trees as deterministic SVG (single-file vanilla JS).",
+  "type": "module",
+  "scripts": {
+    "validate": "node tools/validate.mjs",
+    "render": "node tools/render.mjs"
+  },
+  "comment": "The app (index.html) needs NO dependencies — just open it in a browser. The tools/ scripts are optional dev utilities: validate.mjs is zero-dependency; render.mjs rasterizes sample SVGs to out/*.png and needs the devDependency below (npm install).",
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}
